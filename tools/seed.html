@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>seed</title>
+  </head>
+  <body>
+    <p>seeding…</p>
+    <script src="../js/data.js"></script>
+    <script>
+      Store.load();
+      Store.seedDemo();
+      document.querySelector("p").textContent = "seeded";
+      setTimeout(function () {
+        location.replace("../index.html");
+      }, 200);
+    </script>
+  </body>
+</html>

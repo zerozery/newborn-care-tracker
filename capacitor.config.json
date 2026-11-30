@@ -1,0 +1,16 @@
+{
+  "appId": "com.newbornlog.app",
+  "appName": "宝宝记录",
+  "webDir": "www",
+  "backgroundColor": "#FAF6F1",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#FAF6F1"
+  },
+  "android": {
+    "backgroundColor": "#FAF6F1"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

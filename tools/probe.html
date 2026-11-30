@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <style>
+      body { font: 14px/1.6 sans-serif; margin: 0; padding: 12px; }
+      b { font-size: 18px; }
+    </style>
+  </head>
+  <body>
+    <div>innerWidth: <b id="iw"></b></div>
+    <div>clientWidth: <b id="cw"></b></div>
+    <div>dpr: <b id="dpr"></b></div>
+    <div>screen: <b id="sc"></b></div>
+    <script>
+      document.getElementById("iw").textContent = window.innerWidth;
+      document.getElementById("cw").textContent = document.documentElement.clientWidth;
+      document.getElementById("dpr").textContent = window.devicePixelRatio;
+      document.getElementById("sc").textContent = screen.width + "x" + screen.height;
+    </script>
+  </body>
+</html>

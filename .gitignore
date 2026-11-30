@@ -1,0 +1,42 @@
+# 依赖
+node_modules/
+
+# 构建产物
+www/
+dist/
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+capacitor-cordova-android-plugins/
+
+# 签名密钥（绝对不要提交）
+android/keystore/
+*.jks
+*.keystore
+*.p12
+
+# 打包产物
+*.apk
+*.aab
+*.ipa
+宝宝记录-部署包.zip
+
+# 开发/验收工具产物
+tools/shots/
+tools/*.log
+tools/*.txt
+tools/*.err
+tools/chrome-profile/
+tools/edge-profile/
+tools/cloudflared.exe
+tools/tunnel.log
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+*.idsig

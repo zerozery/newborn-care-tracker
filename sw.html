@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+    <meta charset="utf-8">
+    <title>swcheck</title>
+    <style>
+      body { font: 12px monospace; }
+      iframe { width: 390px; height: 700px; border: 1px solid #ccc; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <iframe src="./index.html"></iframe>
+    <pre id="o">checking…</pre>
+    <script>
+      setTimeout(async function () {
+        var out = document.getElementById("o");
+        try {
+          var regs = await navigator.serviceWorker.getRegistrations();
+          var keys = await caches.keys();
+          var entries = 0;
+          if (keys.length) {
+            var c = await caches.open(keys[0]);
+            entries = (await c.keys()).length;
+          }
+          out.textContent =
+            "controller=" + !!navigator.serviceWorker.controller +
+            "\nregistrations=" + regs.length +
+            "\nscopes=" + regs.map(function (r) { return r.scope; }).join(",") +
+            "\ncaches=" + keys.join(",") +
+            "\nentries=" + entries;
+        } catch (e) {
+          out.textContent = "ERR " + e;
+        }
+      }, 9000);
+    </script>
+  
+
+</body></html>
