@@ -50,7 +50,7 @@
       await sleep(200);
       ok("开始后进入进行中", !!$(".status.live"), $(".status.live") ? $(".status.live").textContent.trim() : "");
       ok("写入 feeds", store().feeds.length === 1 && !store().feeds[0].end);
-      ok("开始按钮禁用", $('[data-start="feed"]').disabled === true);
+      ok("开始按钮变为暂停", !!$('[data-pause="feed"]') && !$('[data-start="feed"]'));
       ok("结束按钮可用", $('[data-end="feed"]').disabled === false);
 
       click($('[data-end="feed"]'));
@@ -206,6 +206,53 @@
       ok("日期轮盘回填", !!birthLabel && birthLabel.textContent.indexOf("2020") === 0, birthLabel ? birthLabel.textContent : "");
       click(document.querySelector("[data-x]"));
       await sleep(280);
+
+      /* 暂停 / 继续 / 结束 */
+      location.hash = "#/home";
+      await sleep(340);
+      click(document.querySelector('[data-start="sleep"]'));
+      await sleep(260);
+      ok("睡眠进行中有暂停按钮", !!document.querySelector('[data-pause="sleep"]'));
+      click(document.querySelector('[data-pause="sleep"]'));
+      await sleep(320);
+      var openSleep = store().sleeps.filter(function (x) { return !x.end; }).pop();
+      ok("暂停写入 pauses", !!openSleep && openSleep.pauses.length === 1 && openSleep.pauses[0].e === null);
+      ok("暂停后状态为已暂停", !!document.querySelector(".status.paused"));
+      ok("暂停后出现继续按钮", !!document.querySelector('[data-resume="sleep"]'));
+      click(document.querySelector('[data-resume="sleep"]'));
+      await sleep(320);
+      openSleep = store().sleeps.filter(function (x) { return !x.end; }).pop();
+      ok("继续后闭合暂停区间", !!openSleep && openSleep.pauses[0].e !== null);
+      ok("继续后回到记录中", !!document.querySelector(".status.live"));
+      click(document.querySelector('[data-end="sleep"]'));
+      await sleep(320);
+      var doneSleep = store().sleeps.filter(function (x) { return x.end; }).pop();
+      ok("结束后保留暂停记录", !!doneSleep && doneSleep.pauses.length === 1);
+
+      /* 删除：时间线里的睡眠记录 */
+      var sleepBefore = store().sleeps.length;
+      var evItem = document.querySelector('[data-ev^="sleep:"]');
+      ok("时间线记录可点开", !!evItem);
+      click(evItem);
+      await sleep(340);
+      ok("记录编辑弹层打开", !!document.getElementById("m-body"));
+      click(document.querySelector("#m-body [data-del]"));
+      await sleep(380);
+      ok("删除后睡眠记录减少", store().sleeps.length === sleepBefore - 1, "before " + sleepBefore + " now " + store().sleeps.length);
+
+      /* 删除：补充记录 */
+      location.hash = "#/supp";
+      await sleep(340);
+      var suppBefore = store().supps.length;
+      var suppItem = document.querySelector("[data-supp]");
+      ok("补充记录可点开", !!suppItem);
+      click(suppItem);
+      await sleep(340);
+      var sdel = document.querySelector("#s-body [data-del]");
+      ok("补充弹层有删除按钮", !!sdel);
+      click(sdel);
+      await sleep(380);
+      ok("补充删除成功", store().supps.length === suppBefore - 1, "before " + suppBefore + " now " + store().supps.length);
 
       log("DONE");
       document.title = "selftest:" + lines.filter(function (l) { return l.indexOf("FAIL") === 0; }).length + "f";

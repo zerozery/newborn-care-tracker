@@ -45,6 +45,8 @@
       '<path d="M12 4.2a2.2 2.2 0 0 1 2.2 2.2v7.4a3.6 3.6 0 1 1-4.4 0V6.4A2.2 2.2 0 0 1 12 4.2Z"/><path d="M12 17.4v-4.6"/>',
     plus: '<path d="M12 5.2v13.6M5.2 12h13.6"/>',
     play: '<path d="M8.4 5.6v12.8L19 12 8.4 5.6Z"/>',
+    pause:
+      '<rect x="7.2" y="5" width="3.4" height="14" rx="1.4" fill="currentColor" stroke="none"/><rect x="13.4" y="5" width="3.4" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
     stop: '<rect x="6.6" y="6.6" width="10.8" height="10.8" rx="2.6"/>',
     right: '<path d="M9.2 5.2 16 12l-6.8 6.8"/>',
     left: '<path d="M14.8 5.2 8 12l6.8 6.8"/>',
@@ -617,11 +619,8 @@
 
   function timelineItem(ev) {
     var tagCls =
-      ev.tagKind === "live" ? "live" : ev.tagKind === "ok" ? "ok" : ev.tagKind === "done" ? "done" : ev.tagKind === "warn" ? "warn" : "plain";
-    var evAttr =
-      (ev.kind === "feed" || ev.kind === "sleep") && !ev.live && ev.ref
-        ? ' data-ev="' + ev.kind + ":" + ev.ref + '"'
-        : "";
+      ev.tagKind === "live" ? "live" : ev.tagKind === "paused" ? "paused" : ev.tagKind === "ok" ? "ok" : ev.tagKind === "done" ? "done" : ev.tagKind === "warn" ? "warn" : "plain";
+    var evAttr = ev.ref ? ' data-ev="' + ev.kind + ":" + ev.ref + '"' : "";
     return (
       '<li class="tl-item" data-tone="' +
       ev.tone +
@@ -669,13 +668,17 @@
     var last = Store.lastCompleted(kind);
     var tone = kind;
     var endClass = isFeed ? "btn-primary" : "btn-sleep";
+    var paused = op ? Store.isPaused(op) : false;
     var line, strong, status;
 
     if (op) {
-      status = '<span class="status live ' + tone + '"><i class="dot"></i>记录中</span>';
-      line = "进行中 · 开始于 " + U.fmtHM(op.start);
-      var elapsed = U.fmtDur(Date.now() - op.start);
-      strong = "<span>" + (isFeed ? "已喂 " : "已熟睡 ") + elapsed + (op.note ? " · " + esc(op.note) : "") + "</span>";
+      status = paused
+        ? '<span class="status paused"><i class="dot"></i>已暂停</span>'
+        : '<span class="status live ' + tone + '"><i class="dot"></i>记录中</span>';
+      line = (paused ? "已暂停" : "进行中") + " · 开始于 " + U.fmtHM(op.start);
+      var net = U.fmtDur(Store.effectiveMs(op));
+      var pc = (op.pauses || []).length;
+      strong = "<span>" + (isFeed ? "已喂 " : "已熟睡 ") + net + (pc ? " · 暂停 " + pc + " 次" : "") + "</span>";
     } else if (last) {
       status = '<span class="status">就绪</span>';
       line = "上次 " + U.fmtHM(last.end) + " 结束";
@@ -686,6 +689,25 @@
       line = "还没有记录";
       strong = "<span>点「开始」记录当前时间</span>";
     }
+
+    var left;
+    if (!op) {
+      left = '<button class="btn ' + (isFeed ? "btn-primary" : "btn-sleep") + '" data-start="' + kind + '">' + icon("play") + "开始</button>";
+    } else if (paused) {
+      left = '<button class="btn ' + (isFeed ? "btn-primary" : "btn-sleep") + '" data-resume="' + kind + '">' + icon("play") + "继续</button>";
+    } else {
+      left = '<button class="btn btn-pause" data-pause="' + kind + '">' + icon("pause") + "暂停</button>";
+    }
+    var right =
+      '<button class="btn ' +
+      (op ? (paused ? "btn-outline" : endClass) : "btn-ghost") +
+      '" data-end="' +
+      kind +
+      '"' +
+      (op ? "" : " disabled") +
+      ">" +
+      icon("stop") +
+      "结束</button>";
 
     return (
       '<section class="event-card card" data-tone="' +
@@ -710,16 +732,8 @@
       strong +
       "</p>" +
       '<div class="ec-actions">' +
-      '<button class="btn ' +
-      (op ? "btn-ghost" : isFeed ? "btn-primary" : "btn-sleep") +
-      '" data-start="' + kind + '"' + (op ? " disabled" : "") + ">" +
-      icon("play") +
-      "开始</button>" +
-      '<button class="btn ' +
-      (op ? endClass : "btn-ghost") +
-      '" data-end="' + kind + '"' + (op ? "" : " disabled") + ">" +
-      icon("stop") +
-      "结束</button>" +
+      left +
+      right +
       "</div></section>"
     );
   }
@@ -1318,12 +1332,27 @@
         openManualSessionSheet(el.getAttribute("data-manual"));
       };
     });
+    $$("[data-pause]").forEach(function (el) {
+      el.onclick = function () {
+        togglePause(el.getAttribute("data-pause"));
+      };
+    });
+    $$("[data-resume]").forEach(function (el) {
+      el.onclick = function () {
+        togglePause(el.getAttribute("data-resume"));
+      };
+    });
     $$(".timeline").forEach(function (tl) {
       tl.onclick = function (e) {
         var item = e.target.closest("[data-ev]");
         if (!item) return;
         var parts = item.getAttribute("data-ev").split(":");
-        openManualSessionSheet(parts[0], parts[1]);
+        var k = parts[0];
+        var id = parts[1];
+        if (k === "feed" || k === "sleep") openManualSessionSheet(k, id);
+        else if (k === "diaper") openDiaperSheet(id);
+        else if (k === "supp") openSuppSheet(id);
+        else if (k === "temp") openTempSheet(id);
       };
     });
 
@@ -1471,6 +1500,29 @@
     });
   }
 
+  /* ---------------- 暂停 / 继续 ---------------- */
+  function togglePause(kind) {
+    var op = Store.open(kind);
+    if (!op) return;
+    var name = kindName(kind);
+    if (Store.isPaused(op)) {
+      Store.resumeSession(kind, Date.now(), op.id);
+      render();
+      toast("已继续" + name);
+      return;
+    }
+    Store.pauseSession(kind, Date.now(), op.id);
+    var rec = Store.open(kind);
+    var net = Store.effectiveMs(rec);
+    render();
+    toast("已暂停 · 累计 " + U.fmtDur(net), {
+      undo: function () {
+        Store.unpauseSession(kind, rec.id);
+        render();
+      }
+    });
+  }
+
   /* ---------------- 手动补记 / 修改喂奶、睡眠时间 ---------------- */
   function openManualSessionSheet(kind, editId) {
     var arr = Store.list(kind);
@@ -1481,8 +1533,14 @@
       : null;
     var now = Date.now();
     var draft = src
-      ? { id: src.id, start: src.start, end: src.end || now, note: src.note || "" }
-      : { id: null, start: now - 20 * 60000, end: now, note: "" };
+      ? {
+          id: src.id,
+          start: src.start,
+          end: src.end || now,
+          note: src.note || "",
+          pauses: JSON.parse(JSON.stringify(src.pauses || []))
+        }
+      : { id: null, start: now - 20 * 60000, end: now, note: "", pauses: [] };
     var isFeed = kind === "feed";
     var name = isFeed ? "喂奶" : "睡眠";
 
@@ -1521,12 +1579,28 @@
       );
     }
 
+    function netDuration(d) {
+      var total = d.end - d.start;
+      (d.pauses || []).forEach(function (p) {
+        var s = Math.max(p.s, d.start);
+        var e = Math.min(p.e == null ? d.end : p.e, d.end);
+        if (e > s) total -= e - s;
+      });
+      return Math.max(0, total);
+    }
+
     function paint() {
-      var dur = draft.end - draft.start;
+      var net = netDuration(draft);
+      var pauseCount = (draft.pauses || []).length;
       var html = "";
       html += timeBox("开始时间", draft.start, "start");
       html += timeBox("结束时间", draft.end, "end");
-      html += '<div class="manual-dur">本次时长 <b>' + (dur > 0 ? U.fmtDur(dur) : "—") + "</b></div>";
+      html +=
+        '<div class="manual-dur">本次时长 <b>' +
+        (net > 0 ? U.fmtDur(net) : "—") +
+        "</b>" +
+        (pauseCount ? "<small>含暂停 " + pauseCount + " 次</small>" : "") +
+        "</div>";
       html +=
         '<div><div class="field-label">备注<small>选填</small></div>' +
         '<input class="text-input" id="m-note" maxlength="40" placeholder="' +
@@ -1579,9 +1653,15 @@
       if (draft.end <= draft.start) return toast("结束时间需要晚于开始时间");
       if (draft.start > t + 60000) return toast("开始时间不能在未来");
       if (draft.end > t + 60000) return toast("结束时间不能在未来");
-      var dur = draft.end - draft.start;
-      if (editId) Store.updateSession(kind, editId, { start: draft.start, end: draft.end, note: draft.note });
-      else Store.addSession(kind, draft.start, draft.end, draft.note);
+      var dur = netDuration(draft);
+      if (editId)
+        Store.updateSession(kind, editId, {
+          start: draft.start,
+          end: draft.end,
+          note: draft.note,
+          pauses: draft.pauses
+        });
+      else Store.addSession(kind, draft.start, draft.end, draft.note, draft.pauses);
       layer.close();
       render();
       toast((editId ? "已修改 · " : "已补记 · ") + U.fmtDur(dur));
@@ -1902,6 +1982,8 @@
         html += "</div>";
       }
 
+      if (editId) html += '<button class="btn btn-danger btn-block" data-del>删除这条记录</button>';
+
       body.innerHTML = html;
       bind();
     }
@@ -1935,6 +2017,14 @@
         rem.onclick = function () {
           draft.remember = !draft.remember;
           paint();
+        };
+      var del = $("[data-del]", body);
+      if (del)
+        del.onclick = function () {
+          Store.removeSupp(editId);
+          layer.close();
+          render();
+          toast("已删除补充记录");
         };
       $$("[data-fill]", body).forEach(function (b) {
         b.onclick = function () {
@@ -2489,6 +2579,10 @@
         else if (flag === "temp") openTempSheet();
         else if (flag === "active") {
           Store.start("sleep", Date.now() - 12 * 60000);
+          render();
+        } else if (flag === "paused") {
+          var pr = Store.start("feed", Date.now() - 12 * 60000);
+          Store.pauseSession("feed", Date.now() - 3 * 60000, pr.id);
           render();
         } else if (flag === "baby") openBabySheet();
         else if (flag === "theme") openThemeSheet();

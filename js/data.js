@@ -239,10 +239,64 @@
     return arr[0] || null;
   }
   function start(kind, at) {
-    var rec = { id: uid(), start: at || Date.now(), end: null };
+    var rec = { id: uid(), start: at || Date.now(), end: null, pauses: [], note: "" };
     list(kind).push(rec);
     save();
     return rec;
+  }
+
+  /* ---------- 暂停 / 继续 ---------- */
+  function isPaused(rec) {
+    if (!rec || !rec.pauses || !rec.pauses.length) return false;
+    return rec.pauses[rec.pauses.length - 1].e == null;
+  }
+  function pauseSession(kind, at, id) {
+    var rec = id
+      ? list(kind).filter(function (x) {
+          return x.id === id;
+        })[0]
+      : open(kind);
+    if (!rec || rec.end) return null;
+    rec.pauses = rec.pauses || [];
+    if (!isPaused(rec)) rec.pauses.push({ s: at || Date.now(), e: null });
+    save();
+    return rec;
+  }
+  function resumeSession(kind, at, id) {
+    var rec = id
+      ? list(kind).filter(function (x) {
+          return x.id === id;
+        })[0]
+      : open(kind);
+    if (!rec) return null;
+    var ps = rec.pauses || [];
+    if (ps.length && ps[ps.length - 1].e == null) ps[ps.length - 1].e = at || Date.now();
+    save();
+    return rec;
+  }
+  function unpauseSession(kind, id) {
+    var rec = list(kind).filter(function (x) {
+      return x.id === id;
+    })[0];
+    if (!rec || !rec.pauses || !rec.pauses.length) return null;
+    if (isPaused(rec)) rec.pauses.pop();
+    save();
+    return rec;
+  }
+  function pausedMs(rec, now) {
+    now = now || Date.now();
+    var total = 0;
+    (rec.pauses || []).forEach(function (p) {
+      var pe = p.e == null ? now : p.e;
+      if (pe > p.s) total += pe - p.s;
+    });
+    return total;
+  }
+  function effectiveMs(rec, now) {
+    if (!rec) return 0;
+    now = now || Date.now();
+    var end = rec.end || now;
+    return Math.max(0, end - rec.start - pausedMs(rec, now));
   }
   function end(kind, at, id) {
     var arr = list(kind);
@@ -253,6 +307,11 @@
       : open(kind);
     if (!rec) return null;
     rec.end = at || Date.now();
+    // 结束的那一刻，未闭合的暂停也一并闭合
+    (rec.pauses || []).forEach(function (p) {
+      if (p.e == null || p.e > rec.end) p.e = rec.end;
+      if (p.e < p.s) p.e = p.s;
+    });
     save();
     return rec;
   }
@@ -266,19 +325,32 @@
       }
     }
   }
+  function normalizePauses(rec) {
+    if (!rec || !rec.pauses) return;
+    var end = rec.end == null ? null : rec.end;
+    rec.pauses = rec.pauses
+      .filter(function (p) {
+        return p.s >= rec.start && (end == null || p.s <= end);
+      })
+      .map(function (p) {
+        var e = p.e == null ? null : Math.min(p.e, end == null ? p.e : end);
+        return { s: Math.max(p.s, rec.start), e: e };
+      });
+  }
   function updateSession(kind, id, patch) {
     var arr = list(kind);
     for (var i = 0; i < arr.length; i++) {
       if (arr[i].id === id) {
         Object.assign(arr[i], patch);
+        normalizePauses(arr[i]);
         save();
         return arr[i];
       }
     }
     return null;
   }
-  function addSession(kind, start, end, note) {
-    var rec = { id: uid(), start: start, end: end, note: note || "" };
+  function addSession(kind, start, end, note, pauses) {
+    var rec = { id: uid(), start: start, end: end, pauses: pauses || [], note: note || "" };
     list(kind).push(rec);
     save();
     return rec;
@@ -420,10 +492,10 @@
       return dayKey(x.t) === key;
     });
     var feedMs = feeds.reduce(function (n, x) {
-      return n + ((x.end || Date.now()) - x.start);
+      return n + effectiveMs(x);
     }, 0);
     var sleepMs = sleeps.reduce(function (n, x) {
-      return n + ((x.end || Date.now()) - x.start);
+      return n + effectiveMs(x);
     }, 0);
     return {
       feedCount: feeds.length,
@@ -458,27 +530,33 @@
     ["feed", "sleep"].forEach(function (kind) {
       var name = kind === "feed" ? "喂奶" : "睡眠";
       list(kind).forEach(function (s) {
+        var net = effectiveMs(s);
+        var pauseCount = (s.pauses || []).length;
         if (s.end && dayKey(s.end) === key) {
-          var cross = dayKey(s.start) !== key;
           out.push({
             tone: kind,
             t: s.end,
-            title: name + "结束" + (kind === "feed" ? " · " + fmtDur(s.end - s.start) : ""),
-            sub: s.note || (kind === "feed" ? "已完成" : fmtDur(s.end - s.start)),
+            title: name + "结束" + (kind === "feed" ? " · " + fmtDur(net) : ""),
+            sub:
+              s.note ||
+              (kind === "feed" ? "已完成" : fmtDur(net)) +
+                (pauseCount ? " · 含暂停 " + pauseCount + " 次" : ""),
             tag: "完成",
             tagKind: "done",
             ref: s.id,
             kind: kind
           });
         } else if (!s.end && dayKey(s.start) === key) {
+          var paused = isPaused(s);
           out.push({
             tone: kind,
             t: s.start,
             title: name + "开始",
-            sub: s.note || "进行中",
-            tag: "进行中",
-            tagKind: "live",
-            live: true,
+            sub: s.note || (paused ? "已暂停 · 累计 " + fmtDur(net) : "进行中"),
+            tag: paused ? "已暂停" : "进行中",
+            tagKind: paused ? "paused" : "live",
+            live: !paused,
+            paused: paused,
             ref: s.id,
             kind: kind
           });
@@ -727,6 +805,12 @@
     lastCompleted: lastCompleted,
     start: start,
     end: end,
+    isPaused: isPaused,
+    pauseSession: pauseSession,
+    resumeSession: resumeSession,
+    unpauseSession: unpauseSession,
+    effectiveMs: effectiveMs,
+    pausedMs: pausedMs,
     removeSession: removeSession,
     updateSession: updateSession,
     addSession: addSession,
