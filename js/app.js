@@ -198,6 +198,24 @@
   }
 
   /* ---------------- 时间选择弹层 ---------------- */
+  function confirmDelete(layer, label, onYes) {
+    confirmDialog({
+      title: "删除这条记录？",
+      text: label + "删除后无法恢复。",
+      actions: [
+        {
+          label: "删除",
+          danger: true,
+          fn: function () {
+            layer.close();
+            onYes();
+          }
+        },
+        { label: "取消" }
+      ]
+    });
+  }
+
   /* ---------------- 时间轮盘选择器 ---------------- */
   var WHEEL_ITEM = 44;
 
@@ -1547,7 +1565,9 @@
     var layer = openLayer(
       '<div class="sheet" role="dialog" aria-modal="true">' +
         '<div class="sheet-grip"></div>' +
-        '<div class="sheet-head"><div class="sheet-title">' +
+        '<div class="sheet-head">' +
+        (editId ? '<button class="sheet-close danger" data-del aria-label="删除">' + icon("trash") + "</button>" : "") +
+        '<div class="sheet-title">' +
         (editId ? "修改" + name + "时间" : "补记" + name) +
         '</div><button class="sheet-cancel" data-x>取消</button></div>' +
         '<div class="sheet-body" id="m-body"></div>' +
@@ -1608,7 +1628,7 @@
         '" value="' +
         esc(draft.note) +
         '"></div>';
-      if (editId) html += '<button class="btn btn-danger btn-block" data-del>删除这条记录</button>';
+
       body.innerHTML = html;
       bind();
     }
@@ -1633,13 +1653,14 @@
         note.oninput = function () {
           draft.note = note.value;
         };
-      var del = $("[data-del]", body);
-      if (del)
-        del.onclick = function () {
-          Store.removeSession(kind, editId);
-          layer.close();
-          render();
-          toast("已删除记录");
+      var delBtn = $("[data-del]", layer.el);
+      if (delBtn)
+        delBtn.onclick = function () {
+          confirmDelete(layer, "这条" + name + "记录", function () {
+            Store.removeSession(kind, editId);
+            render();
+            toast("已删除记录");
+          });
         };
     }
 
@@ -1684,7 +1705,9 @@
     var layer = openLayer(
       '<div class="sheet" role="dialog" aria-modal="true">' +
         '<div class="sheet-grip"></div>' +
-        '<div class="sheet-head"><div class="sheet-title">' +
+        '<div class="sheet-head">' +
+        (editId ? '<button class="sheet-close danger" data-del aria-label="删除">' + icon("trash") + "</button>" : "") +
+        '<div class="sheet-title">' +
         (editId ? "编辑体温记录" : "记录体温") +
         '</div><button class="sheet-cancel" data-x>取消</button></div>' +
         '<div class="sheet-body" id="t-body"></div>' +
@@ -1718,7 +1741,7 @@
         '<div><div class="field-label">备注<small>选填</small></div>' +
         '<input class="text-input" id="t-note" maxlength="40" placeholder="如：腋温 · 状态平稳" value="' + esc(draft.note) + '"></div>';
 
-      if (editId) html += '<button class="btn btn-danger btn-block" data-del>删除这条记录</button>';
+
 
       body.innerHTML = html;
       bind();
@@ -1752,13 +1775,14 @@
       });
       var note = $("#t-note", body);
       if (note) note.oninput = function () { draft.note = note.value; };
-      var del = $("[data-del]", body);
-      if (del)
-        del.onclick = function () {
-          Store.removeTemp(editId);
-          layer.close();
-          render();
-          toast("已删除体温记录");
+      var delBtn = $("[data-del]", layer.el);
+      if (delBtn)
+        delBtn.onclick = function () {
+          confirmDelete(layer, "这条体温记录", function () {
+            Store.removeTemp(editId);
+            render();
+            toast("已删除体温记录");
+          });
         };
     }
 
@@ -1789,7 +1813,9 @@
     var layer = openLayer(
       '<div class="sheet" role="dialog" aria-modal="true">' +
         '<div class="sheet-grip"></div>' +
-        '<div class="sheet-head"><div class="sheet-title">' +
+        '<div class="sheet-head">' +
+        (editId ? '<button class="sheet-close danger" data-del aria-label="删除">' + icon("trash") + "</button>" : "") +
+        '<div class="sheet-title">' +
         (editId ? "编辑尿布记录" : "记录尿布") +
         '</div><button class="sheet-cancel" data-x>取消</button></div>' +
         '<div class="sheet-body" id="d-body"></div>' +
@@ -1856,6 +1882,8 @@
           icon("warn") + "<span>这类颜色建议拍照留存，儿保时给医生看。不做任何判断，仅作提醒。</span></div>";
       }
 
+
+
       body.innerHTML = html;
       bind();
     }
@@ -1906,6 +1934,15 @@
           paint();
         };
       });
+      var delBtn = $("[data-del]", layer.el);
+      if (delBtn)
+        delBtn.onclick = function () {
+          confirmDelete(layer, "这条尿布记录", function () {
+            Store.removeDiaper(editId);
+            render();
+            toast("已删除尿布记录");
+          });
+        };
     }
 
     paint();
@@ -1942,7 +1979,9 @@
     var layer = openLayer(
       '<div class="sheet" role="dialog" aria-modal="true">' +
         '<div class="sheet-grip"></div>' +
-        '<div class="sheet-head"><div class="sheet-title">' +
+        '<div class="sheet-head">' +
+        (editId ? '<button class="sheet-close danger" data-del aria-label="删除">' + icon("trash") + "</button>" : "") +
+        '<div class="sheet-title">' +
         (editId ? "编辑补充记录" : "记录补充") +
         '</div><button class="sheet-cancel" data-x>取消</button></div>' +
         '<div class="sheet-body" id="s-body"></div>' +
@@ -1982,7 +2021,7 @@
         html += "</div>";
       }
 
-      if (editId) html += '<button class="btn btn-danger btn-block" data-del>删除这条记录</button>';
+
 
       body.innerHTML = html;
       bind();
@@ -2018,13 +2057,14 @@
           draft.remember = !draft.remember;
           paint();
         };
-      var del = $("[data-del]", body);
-      if (del)
-        del.onclick = function () {
-          Store.removeSupp(editId);
-          layer.close();
-          render();
-          toast("已删除补充记录");
+      var delBtn = $("[data-del]", layer.el);
+      if (delBtn)
+        delBtn.onclick = function () {
+          confirmDelete(layer, "这条补充记录", function () {
+            Store.removeSupp(editId);
+            render();
+            toast("已删除补充记录");
+          });
         };
       $$("[data-fill]", body).forEach(function (b) {
         b.onclick = function () {
@@ -2567,6 +2607,10 @@
       var flag = location.hash.split("!")[1] || "";
       setTimeout(function () {
         if (flag === "diaper") openDiaperSheet();
+        else if (flag === "edit") {
+          var d0 = Store.state.diapers[0];
+          if (d0) openDiaperSheet(d0.id);
+        }
         else if (flag === "stool") {
           openDiaperSheet();
           setTimeout(function () { var b = document.querySelector("[data-stool]"); if (b) b.click(); }, 120);

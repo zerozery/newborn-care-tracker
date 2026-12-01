@@ -1448,6 +1448,12 @@ svg {
   border-radius: 999px;
   color: var(--muted);
 }
+.sheet-close.danger {
+  color: #b3402f;
+}
+.sheet-close.danger:active {
+  background: #f7e3de;
+}
 .sheet-body {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;

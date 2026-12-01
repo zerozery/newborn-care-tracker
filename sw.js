@@ -1,5 +1,5 @@
 /* 离线缓存：首次打开后，断网也能完整使用 */
-const CACHE = "newborn-log-v1.0.4";
+const CACHE = "newborn-log-v1.0.5";
 const ASSETS = [
   "./",
   "./index.html",

@@ -236,8 +236,15 @@
       click(evItem);
       await sleep(340);
       ok("记录编辑弹层打开", !!document.getElementById("m-body"));
-      click(document.querySelector("#m-body [data-del]"));
-      await sleep(380);
+      var mDel = document.querySelector(".sheet-close[data-del]");
+      ok("弹层顶部有删除入口", !!mDel);
+      click(mDel);
+      await sleep(260);
+      ok("删除有二次确认", !!document.querySelector(".dialog"));
+      var dlgBtns = Array.prototype.slice.call(document.querySelectorAll(".dialog-actions .btn"));
+      var yesBtn = dlgBtns.filter(function (b) { return b.textContent.trim() === "删除"; })[0];
+      click(yesBtn);
+      await sleep(420);
       ok("删除后睡眠记录减少", store().sleeps.length === sleepBefore - 1, "before " + sleepBefore + " now " + store().sleeps.length);
 
       /* 删除：补充记录 */
@@ -248,10 +255,14 @@
       ok("补充记录可点开", !!suppItem);
       click(suppItem);
       await sleep(340);
-      var sdel = document.querySelector("#s-body [data-del]");
-      ok("补充弹层有删除按钮", !!sdel);
-      click(sdel);
-      await sleep(380);
+      var sDel = document.querySelector(".sheet-close[data-del]");
+      ok("补充弹层有删除入口", !!sDel);
+      click(sDel);
+      await sleep(260);
+      var sBtns = Array.prototype.slice.call(document.querySelectorAll(".dialog-actions .btn"));
+      var sYes = sBtns.filter(function (b) { return b.textContent.trim() === "删除"; })[0];
+      click(sYes);
+      await sleep(420);
       ok("补充删除成功", store().supps.length === suppBefore - 1, "before " + suppBefore + " now " + store().supps.length);
 
       log("DONE");
